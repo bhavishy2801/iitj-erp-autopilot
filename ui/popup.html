@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@400;500;700;800&display=swap" />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    body { width: 380px; min-height: 0; background-attachment: scroll; }
+    .moon { width: 180px; height: 180px; top: -60px; right: -50px; }
+    .wrap { padding: 16px 16px 14px; }
+    .top { display: grid; grid-template-columns: 96px 1fr; gap: 14px; align-items: center; }
+    .title { font-size: 21px; }
+    .kana { font-size: 9.5px; padding: 3px 8px; letter-spacing: 2px; }
+    .bubble { font-size: 12.5px; padding: 9px 12px; margin-top: 8px; min-height: 0; box-shadow: 4px 4px 0 var(--sakura); }
+    .bubble::before { top: 14px; left: -13px; width: 14px; height: 14px; }
+    .stats { grid-template-columns: 1fr 1fr; margin: 14px 0 8px; }
+    .stat .v { font-size: 14px; }
+    .timeline { margin: 4px 0 10px; }
+    .timeline i { width: 11px; height: 11px; }
+    .btns { display: grid; gap: 8px; }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .btns button { width: 100%; }
+    .scs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .scs button { font-size: 12.5px; padding: 9px 10px; }
+    .sec { font: 400 11px var(--f-display); letter-spacing: 2px; color: var(--sakura-2); margin: 14px 0 2px; }
+    .status { text-align: center; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="mascot-box" id="mascot"></div>
+    <div>
+      <div class="brand"><h1 class="title" data-text="AUTOPILOT">AUTO<span class="grad">PILOT</span></h1><span class="kana">ノーメス</span></div>
+      <div class="bubble" id="bubble"></div>
+    </div>
+  </div>
+  <div class="stats">
+    <div class="stat"><div class="k">Last check</div><div class="v" id="last">Never</div></div>
+    <div class="stat"><div class="k">Next check</div><div class="v" id="next">-</div></div>
+  </div>
+  <div class="messcard" id="messCard" hidden>
+    <div class="mc-body">
+      <div class="k">MESS RADAR ✦ 食堂</div>
+      <div class="mc-title" id="mcTitle"></div>
+      <div class="seatbar" id="seatBar" hidden><i id="seatFill"></i><span id="seatTxt"></span></div>
+      <div class="mc-sub" id="mcSub"></div>
+    </div>
+    <button class="qrbtn" id="qrBtn" hidden title="Show your mess QR code"><span>QR</span></button>
+  </div>
+  <div class="timeline" id="timeline"></div>
+  <div class="btns">
+    <button class="primary" id="check">Check No Mess now</button>
+    <div class="two">
+      <button class="cyan" id="login">Log in to ERP</button>
+      <button id="settings">Settings</button>
+    </div>
+    <button class="ghost" id="skip">Skip auto-select this month</button>
+  </div>
+  <div id="scWrap" hidden>
+    <div class="sec">SHORTCUTS ✦ ショートカット</div>
+    <div class="scs" id="scs"></div>
+  </div>
+  <div class="status" id="msg"></div>
+</div>
+<div class="qr-overlay" id="qrOverlay" hidden>
+  <div class="qr-panel">
+    <div class="k">MESS PASS ✦ 食券</div>
+    <img id="qrImg" alt="Your mess QR code" />
+    <div class="mc-sub" id="qrCap"></div>
+    <button id="qrClose">Close</button>
+  </div>
+</div>
+<script type="module" src="popup.js"></script>
+</body>
+</html>

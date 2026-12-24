@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3a1460"/><stop offset=".55" stop-color="#170a2e"/><stop offset="1" stop-color="#07030f"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".78" cy=".2" r=".55">
+      <stop offset="0" stop-color="#ff4fa3" stop-opacity=".55"/><stop offset="1" stop-color="#ff4fa3" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff4fa3"/><stop offset=".5" stop-color="#9b5cff"/><stop offset="1" stop-color="#3ff0ff"/>
+    </linearGradient>
+    <linearGradient id="rice" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#f1e6ff"/>
+    </linearGradient>
+    <radialGradient id="moon" cx=".4" cy=".4" r=".7">
+      <stop offset="0" stop-color="#fff6fb"/><stop offset="1" stop-color="#ff9fd0"/>
+    </radialGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#bg)"/>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#glow)"/>
+  <!-- crescent moon -->
+  <circle cx="98" cy="28" r="13" fill="url(#moon)"/>
+  <circle cx="104" cy="23" r="11" fill="#2a0f48"/>
+  <!-- stars -->
+  <path d="M30 24 l2.2 5.8 5.8 2.2 -5.8 2.2 -2.2 5.8 -2.2 -5.8 -5.8 -2.2 5.8 -2.2z" fill="#ffd36e"/>
+  <circle cx="52" cy="18" r="1.8" fill="#bfefff"/>
+  <circle cx="20" cy="50" r="1.5" fill="#ffc6e3"/>
+  <!-- onigiri -->
+  <g transform="translate(0 4)">
+    <ellipse cx="64" cy="112" rx="34" ry="5" fill="#000" opacity=".35"/>
+    <path d="M64 30 C72 30 77 36 82 45 L101 80 C107 92 101 106 87 106 L41 106 C27 106 21 92 27 80 L46 45 C51 36 56 30 64 30Z" fill="url(#rice)"/>
+    <path d="M44 84 L84 84 L84 106 L44 106Z" fill="#141022"/>
+    <path d="M44 84 L84 84" stroke="#2c2350" stroke-width="2"/>
+    <rect x="58" y="90" width="12" height="2.4" rx="1.2" fill="#3ff0ff" opacity=".85"/>
+    <path d="M47 68 q6 -7 12 0" fill="none" stroke="#1b1030" stroke-width="3.6" stroke-linecap="round"/>
+    <path d="M69 68 q6 -7 12 0" fill="none" stroke="#1b1030" stroke-width="3.6" stroke-linecap="round"/>
+    <ellipse cx="45" cy="76" rx="5.5" ry="3.4" fill="#ff7ab8" opacity=".7"/>
+    <ellipse cx="83" cy="76" rx="5.5" ry="3.4" fill="#ff7ab8" opacity=".7"/>
+    <path d="M60 75 q4 4 8 0" fill="none" stroke="#1b1030" stroke-width="2.6" stroke-linecap="round"/>
+  </g>
+  <!-- autopilot badge: neon check -->
+  <circle cx="101" cy="99" r="15" fill="#07030f" stroke="url(#rim)" stroke-width="3"/>
+  <path d="M94 99.5 l5 5 9 -10" fill="none" stroke="#4dffb0" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="5.5" y="5.5" width="117" height="117" rx="28.5" fill="none" stroke="url(#rim)" stroke-width="3" opacity=".9"/>
+</svg>

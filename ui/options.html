@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ERP Autopilot | Setup</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@400;500;700;800&family=JetBrains+Mono:wght@400;600&display=swap" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <div class="mascot-box" id="mascot"></div>
+    <div>
+      <div class="brand">
+        <h1 class="title" data-text="ERP AUTOPILOT">ERP <span class="grad">AUTOPILOT</span></h1>
+        <span class="kana">ノーメス・チェッカー</span>
+      </div>
+      <div class="tagline">IIT Jodhpur ERP login, Gmail OTP and the month-end No Mess hunt. Fully on autopilot.</div>
+      <div class="bubble" id="bubble"></div>
+      <div class="pills" id="pills"></div>
+    </div>
+    <div class="vjp" aria-hidden="true">自動操縦</div>
+  </header>
+
+  <div class="ticker" aria-hidden="true"><span>NO MESS ✦ ノーメス ✦ AUTOPILOT ✦ 自動操縦 ✦ GMAIL OTP ✦ ワンタイム ✦ MONTH END HUNT ✦ 月末 ✦ NO MESS ✦ ノーメス ✦ AUTOPILOT ✦ 自動操縦 ✦</span></div>
+
+  <nav class="toc">
+    <a href="#s-mess"><b>LIVE</b>Mess radar</a>
+    <a href="#s-erp"><b>01</b>Account</a>
+    <a href="#s-qa"><b>02</b>Questions</a>
+    <a href="#s-mail"><b>03</b>Gmail OTP</a>
+    <a href="#s-auto"><b>04</b>Autopilot</a>
+    <a href="#s-phone"><b>05</b>Phone</a>
+    <a href="#s-helper"><b>06</b>Login helper</a>
+    <a href="#s-sc"><b>07</b>Shortcuts</a>
+    <a href="#s-adv"><b>08</b>Advanced</a>
+    <a href="#s-log"><b>LOG</b>History</a>
+  </nav>
+
+  <section class="card" id="s-mess" data-kanji="食"><div class="hud"></div>
+    <div class="card-head"><span class="ep">LIVE</span><h2>Mess radar<span class="jp">食堂レーダー</span></h2></div>
+    <p class="desc">Read straight from ERP's Student Mess Selection data on every check: the window dates, how many No Mess seats are left, and your current mess.</p>
+    <div class="radar">
+      <div class="radar-main">
+        <div class="mc-title big" id="rTitle">No check has read the mess page yet.</div>
+        <div class="seatbar" id="rSeat" hidden><i id="rSeatFill"></i><span id="rSeatTxt"></span></div>
+        <div class="note" id="rSub"></div>
+        <table class="mhist" id="mhist"></table>
+      </div>
+      <figure class="qr-box" id="qrBox" hidden>
+        <img id="qrImg" alt="Your mess QR code" />
+        <figcaption id="qrCap"></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="card" id="s-erp" data-kanji="鍵"><div class="hud"></div>
+    <div class="card-head"><span class="ep">EP.01</span><h2>ERP account<span class="jp">アカウント</span></h2></div>
+    <p class="desc">Saved only in this Chrome profile. Sent only to erp.iitj.ac.in when signing in.</p>
+    <label for="loginId">Stakeholder code / login ID</label>
+    <input type="text" id="loginId" autocomplete="off" placeholder="e.g. B24XX1234" />
+    <label for="password">ERP password</label>
+    <div class="row">
+      <input type="password" id="password" autocomplete="new-password" />
+      <button type="button" id="togglePw" class="shrink">Show</button>
+    </div>
+    <label for="email">IITJ Gmail (where the OTP lands)</label>
+    <input type="email" id="email" placeholder="loginid@iitj.ac.in" />
+    <div class="note">Fills in as <code>loginid@iitj.ac.in</code> by itself. Change it only if yours is different.</div>
+  </section>
+
+  <section class="card" id="s-qa" data-kanji="謎"><div class="hud"></div>
+    <div class="card-head"><span class="ep">EP.02</span><h2>Security questions<span class="jp">ひみつの質問</span></h2></div>
+    <p class="desc">ERP picks one of your three at random. Grab the exact wording with the button, then type your answers.</p>
+    <div id="qaList"></div>
+    <div class="actions"><button type="button" class="cyan" id="fetchQs">Fetch my 3 questions from ERP</button></div>
+    <div class="status" id="fetchStatus"></div>
+  </section>
+
+  <section class="card" id="s-mail" data-kanji="信"><div class="hud"></div>
+    <div class="card-head"><span class="ep">EP.03</span><h2>OTP from Gmail<span class="jp">ワンタイム</span></h2></div>
+    <p class="desc">After "Send OTP", the code is read straight from your inbox.</p>
+    <label for="method">How to read your inbox</label>
+    <select id="method">
+      <option value="auto">Automatic: Gmail API if connected, otherwise inbox feed</option>
+      <option value="feed">Inbox feed: no setup, uses your Google sign-in in this Chrome</option>
+      <option value="api">Gmail API only: most reliable, needs a one-time client ID</option>
+    </select>
+    <div class="info">
+      <div class="ico">🔐</div>
+      <div>Your <b>Google password is never stored</b>. Google blocks scripted password logins, and 2-step verification would break them anyway. Just stay signed in to your IITJ Google account in Chrome (open mail.google.com once), or connect the Gmail API below with read-only access.</div>
+    </div>
+    <details>
+      <summary>Gmail API setup (optional, extra reliable)</summary>
+      <ol class="steps">
+        <li>Open <code>console.cloud.google.com</code> with your IITJ account and create a project.</li>
+        <li>APIs and Services, then Library: enable <b>Gmail API</b>.</li>
+        <li>OAuth consent screen: user type <b>Internal</b> if allowed, otherwise External with yourself as a test user. Add the scope <code>gmail.readonly</code>.</li>
+        <li>Credentials, Create credentials, OAuth client ID, type <b>Web application</b>. Add this exact redirect URI:<br /><code id="redirect"></code></li>
+        <li>Paste the client ID here, then press <b>Connect Gmail</b>.</li>
+      </ol>
+      <label for="clientId">OAuth client ID</label>
+      <input type="text" id="clientId" placeholder="xxxxxxxx.apps.googleusercontent.com" />
+      <div class="actions"><button type="button" class="cyan" id="connect">Connect Gmail</button></div>
+    </details>
+    <label for="sender">Only trust OTP mails whose sender contains (optional)</label>
+    <input type="text" id="sender" placeholder="e.g. iitj.ac.in" />
+    <div class="actions"><button type="button" id="testGmail">Test Gmail access</button></div>
+    <div class="status" id="gmailStatus"></div>
+  </section>
+
+  <section class="card" id="s-auto" data-kanji="月"><div class="hud"></div>
+    <div class="card-head"><span class="ep">EP.04</span><h2>Autopilot<span class="jp">自動モード</span></h2></div>
+    <p class="desc">From your start date to the last day of the month (28, 29, 30 or 31 handled), it signs in by itself and checks the mess portal. No clicks needed.</p>
+
+    <label class="switch"><input type="checkbox" id="enabled" /><span class="track"></span>
+      <span>Check automatically<small>A failed check is retried about an hour later.</small></span></label>
+    <label class="switch"><input type="checkbox" id="autoSelect" /><span class="track"></span>
+      <span>Select No Mess for me when the portal opens<small>Only when the page has exactly one No Mess choice and one Submit button. Otherwise it stops and pings you.</small></span></label>
+
+    <div class="grid2">
+      <div>
+        <label for="startDay">Start checking from day</label>
+        <input type="number" id="startDay" min="1" max="31" />
+      </div>
+      <div>
+        <label for="hour">First check at (hour, 0 to 23)</label>
+        <input type="number" id="hour" min="0" max="23" />
+      </div>
+    </div>
+    <label>Checks per day</label>
+    <div class="seg" role="radiogroup" aria-label="Checks per day">
+      <label><input type="radio" name="tpd" value="1" /><span>1×</span></label>
+      <label><input type="radio" name="tpd" value="2" /><span>2×</span></label>
+      <label><input type="radio" name="tpd" value="3" /><span>3×</span></label>
+      <label><input type="radio" name="tpd" value="4" /><span>4×</span></label>
+    </div>
+    <div class="note" id="slotNote"></div>
+
+    <label>Rush mode <span class="tag hot">recommended</span></label>
+    <div class="seg" role="radiogroup" aria-label="Rush mode">
+      <label><input type="radio" name="rush" value="0" /><span>Off</span></label>
+      <label><input type="radio" name="rush" value="15" /><span>15 min</span></label>
+      <label><input type="radio" name="rush" value="30" /><span>30 min</span></label>
+      <label><input type="radio" name="rush" value="60" /><span>60 min</span></label>
+    </div>
+    <div class="note">No Mess seats are limited and recent months filled up. In the window, rush checks every few minutes from 06:00 and keeps one pinned ERP tab signed in, so it rarely needs a new OTP. If ERP already lists the next window's dates, rush waits for that day. It stops for the month once No Mess is saved.</div>
+
+    <label class="switch"><input type="checkbox" id="notifyNA" /><span class="track"></span>
+      <span>Ping me even when it is not open yet</span></label>
+    <label class="switch"><input type="checkbox" id="closeTab" /><span class="track"></span>
+      <span>Close the ERP tab after a "not open" result</span></label>
+
+    <div class="info">
+      <div class="ico">🍛</div>
+      <div><b>Want mess this month?</b> Pause auto-select for the current month only. It keeps checking and still pings you.
+        <div class="actions"><button type="button" id="skipMonth">Skip auto-select this month</button></div>
+      </div>
+    </div>
+    <div class="info pinkish">
+      <div class="ico">🌙</div>
+      <div>
+        <b>Runs with the Chrome window closed too.</b> Chrome stays alive in the system tray (near the clock) and the checks happen there. Turn on
+        <b>"Continue running background apps when Google Chrome is closed"</b>. The PC must be on and online: a shut down or sleeping laptop cannot check. If it was off at check time, the check runs within about 30 minutes of Chrome starting again.
+        <div class="actions"><button type="button" id="openChromeSettings">Open that Chrome setting</button></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" id="s-phone" data-kanji="鳴"><div class="hud"></div>
+    <div class="card-head"><span class="ep">EP.05</span><h2>Phone alerts<span class="jp">スマホ通知</span></h2></div>
+    <p class="desc">Get a loud ping on your phone the moment the portal opens, even when you are away from the laptop.</p>
+    <ol class="steps">
+      <li>Install the free <b>ntfy</b> app (Play Store or App Store).</li>
+      <li>Press <b>Make a topic</b> below, then in the app tap <b>+</b> and subscribe to that exact topic.</li>
+      <li>Save and press <b>Send test ping</b>.</li>
+    </ol>
+    <label for="ntfyTopic">ntfy topic (keep it secret, anyone with the name can read the pings)</label>
+    <div class="row">
+      <input type="text" id="ntfyTopic" placeholder="erp-nomess-xxxxxxxx" autocomplete="off" />
+      <button type="button" class="shrink" id="genTopic">Make a topic</button>
+    </div>
+    <label class="switch"><input type="checkbox" id="phoneNA" /><span class="track"></span>
+      <span>Also ping the phone for "not open yet"<small>Off means the phone only buzzes for things that matter.</small></span></label>
+    <div class="note">Only short status lines are sent (like "No Mess portal is OPEN"). Never your passwords, answers, OTPs or ERP data.</div>
+    <div class="actions"><button type="button" class="cyan" id="testPhone">Send test ping</button></div>
+    <div class="status" id="phoneStatus"></div>
+  </section>
+
+  <section class="card" id="s-helper" data-kanji="扉"><div class="hud"></div>
+    <div class="card-head"><span class="ep">EP.06</span><h2>Login helper<span class="jp">ワンタッチ</span></h2></div>
+    <p class="desc">When you open the ERP login page yourself, sign in with one tap, or not at all.</p>
+    <label class="switch"><input type="checkbox" id="loginButton" /><span class="track"></span>
+      <span>Show an "Auto sign-in" button on the ERP login page</span></label>
+    <label class="switch"><input type="checkbox" id="autoOnVisit" /><span class="track"></span>
+      <span>Sign in by itself whenever I open the ERP login page<small>At most once per tab every 10 minutes, so a rejected login never loops.</small></span></label>
+  </section>
+
+  <section class="card" id="s-sc" data-kanji="道"><div class="hud"></div>
+    <div class="card-head"><span class="ep">EP.07</span><h2>Shortcuts<span class="jp">ショートカット</span></h2></div>
+    <p class="desc">One-tap buttons in the popup: sign in and jump straight to an ERP page. Write the menu path with <code>&gt;</code> between the links you would click.</p>
+    <div id="scList"></div>
+    <div class="actions"><button type="button" id="addSc">+ Add shortcut</button></div>
+    <div class="note">Quick add from your ERP menu:</div>
+    <div class="chips" id="scChips"></div>
+  </section>
+
+  <section class="card" id="s-adv" data-kanji="極"><div class="hud"></div>
+    <div class="card-head"><span class="ep">EP.08</span><h2>Advanced<span class="jp">上級</span></h2></div>
+    <details>
+      <summary>Mess menu path and page-reading patterns</summary>
+      <label for="navSteps">Menu path to the mess page (one link per line)</label>
+      <textarea id="navSteps"></textarea>
+      <label for="posRe">Page text meaning "No Mess is OPEN" (optional regex)</label>
+      <input type="text" id="posRe" placeholder="e.g. no mess.*apply" />
+      <label for="negRe">Page text meaning "No Mess is NOT open" (optional regex)</label>
+      <input type="text" id="negRe" placeholder="e.g. selection window closed" />
+      <div class="note">Only needed if the page gets misread. The snapshot in History shows exactly what the page said last time.</div>
+    </details>
+  </section>
+
+  <section class="card" id="s-log" data-kanji="記"><div class="hud"></div>
+    <div class="card-head"><span class="ep">LOG</span><h2>History<span class="jp">きろく</span></h2></div>
+    <div class="stats">
+      <div class="stat"><div class="k">Runs</div><div class="v" id="stRuns">0</div></div>
+      <div class="stat"><div class="k">This month</div><div class="v" id="stMonth">0</div></div>
+      <div class="stat"><div class="k">Success</div><div class="v" id="stRate">-</div></div>
+      <div class="stat"><div class="k">No Mess</div><div class="v" id="stDone">-</div></div>
+    </div>
+    <div class="note">Last runs (violet ok, green portal open, amber unclear, red failed)</div>
+    <div class="timeline" id="timeline"></div>
+    <div class="log" id="log"></div>
+    <div class="actions">
+      <button type="button" id="clearLog">Clear log</button>
+      <button type="button" class="danger" id="wipe">Delete all saved data</button>
+    </div>
+    <details style="margin-top:16px">
+      <summary>Last mess page snapshot</summary>
+      <div id="snap" class="note">No check has reached the mess page yet.</div>
+    </details>
+  </section>
+</div>
+
+<div class="dock">
+  <button type="button" class="primary" id="save">Save</button>
+  <button type="button" id="runLogin">Save + test login</button>
+  <button type="button" class="cyan" id="runCheck">Save + check No Mess now</button>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script type="module" src="options.js"></script>
+</body>
+</html>

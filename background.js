@@ -1,7 +1,7 @@
 import { getConfig, getState, patchState, setupProblems, log } from './lib/storage.js';
 import { sleep, ymd, ym, inCheckWindow, matchQuestion, currentSlot, slotKey, rushKey } from './lib/util.js';
 import { parseDmy, messVerdict, confirmNoMess, slimHistory, pastStartDays } from './lib/mess.js';
-import { waitForOtp } from './lib/gmail.js';
+import { waitForOtp, snapshotOtpMail } from './lib/gmail.js';
 import { pushPhone } from './lib/push.js';
 
 const ERP_URL = 'https://erp.iitj.ac.in/IIT_ERP3/';
@@ -406,7 +406,21 @@ async function ensureLoggedIn(ctx, cfg) {
     await log('Already signed in to ERP.');
     return;
   }
-  await doLogin(ctx, cfg);
+  try {
+    await doLogin(ctx, cfg);
+  } catch (e) {
+    ctx.check();
+    if (!e.otpRejected) throw e;
+    // Only one retry, so ERP never sees a string of wrong codes.
+    await log(`${e.message}. Asking for a new OTP and trying once more.`, 'warn');
+    await sleep(2000);
+    ctx.check();
+    await chrome.tabs.update(ctx.tabId, { url: ERP_URL });
+    await sleep(1000);
+    await waitLoad(ctx);
+    await main(ctx, 'setAutomation', { on: true });
+    await doLogin(ctx, cfg);
+  }
 }
 
 async function doLogin(ctx, cfg) {
@@ -446,6 +460,7 @@ async function doLogin(ctx, cfg) {
   if (r3.question !== q) throw new Error('The security question changed unexpectedly; will retry later.');
 
   // 2. Send OTP.
+  const before = await snapshotOtpMail(cfg);
   const t0 = Date.now();
   const s = await main(ctx, 'sendOtp');
   if (s.error) throw new Error(s.error);
@@ -473,7 +488,7 @@ async function doLogin(ctx, cfg) {
   // 3. Read OTP from Gmail.
   let otp;
   try {
-    otp = await waitForOtp(cfg, t0, 150000, () => !!ctx.stopped);
+    otp = await waitForOtp(cfg, t0, before, { stopped: () => !!ctx.stopped });
   } catch (e) {
     ctx.check();
     await log(e.message, 'error');
@@ -503,8 +518,11 @@ async function waitForSignedIn(ctx, timeout) {
       await log('Signed in to ERP.');
       return;
     }
+    const bad = (st.alerts || []).map((a) => a.msg).find((m) => /otp/i.test(m) && /mismatch|match|invalid|incorrect|wrong|expired/i.test(m));
+    if (st.isLogin && (bad || (st.msg && /otp/i.test(st.msg)))) {
+      throw Object.assign(new Error('ERP rejected the OTP: ' + (bad || st.msg)), { otpRejected: true });
+    }
     if (st.isLogin && st.msg) {
-      if (/otp/i.test(st.msg)) throw new Error('ERP rejected the OTP: ' + st.msg);
       if (/password|answer|security|invalid|locked|block/i.test(st.msg)) throw credErr('ERP rejected the sign-in: ' + st.msg);
       throw new Error('ERP sign-in failed: ' + st.msg);
     }

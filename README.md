@@ -4,7 +4,7 @@
 
 <br /><br />
 
-![Version](https://img.shields.io/badge/version-1.3.3-ff4fa3?style=for-the-badge&labelColor=160c2a)
+![Version](https://img.shields.io/badge/version-1.3.4-ff4fa3?style=for-the-badge&labelColor=160c2a)
 ![Manifest V3](https://img.shields.io/badge/manifest-v3-9b5cff?style=for-the-badge&labelColor=160c2a)
 ![Chrome 116+](https://img.shields.io/badge/chrome-116%2B-3ff0ff?style=for-the-badge&logo=googlechrome&logoColor=white&labelColor=160c2a)
 ![No dependencies](https://img.shields.io/badge/dependencies-none-4dffb0?style=for-the-badge&labelColor=160c2a)

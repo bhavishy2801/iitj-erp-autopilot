@@ -311,6 +311,9 @@ async function refreshState() {
   const { busy } = await chrome.runtime.sendMessage({ type: 'isBusy' }).catch(() => ({ busy: false }));
   const month = ym();
 
+  $('stopRun').hidden = !busy;
+  $('runLogin').hidden = $('runCheck').hidden = busy;
+
   const line = mascotLine(c, st, probs, busy);
   if (line.mood !== lastMood) {
     $('mascot').innerHTML = mascotSVG(line.mood);
@@ -335,7 +338,8 @@ async function refreshState() {
   const hist = (st.history || []).filter((h) => h.mode === 'check');
   $('stRuns').textContent = hist.length;
   $('stMonth').textContent = hist.filter((h) => ym(new Date(h.at)) === month).length;
-  $('stRate').textContent = hist.length ? Math.round((100 * hist.filter((h) => h.ok).length) / hist.length) + '%' : '-';
+  const finished = hist.filter((h) => h.verdict !== 'STOPPED');
+  $('stRate').textContent = finished.length ? Math.round((100 * finished.filter((h) => h.ok).length) / finished.length) + '%' : '-';
   $('stDone').textContent = st.noMessDone && st.noMessDone.month === month ? (st.noMessDone.status === 'DONE' ? 'Done' : 'Sent') : 'Not yet';
   const tl = $('timeline');
   const tsig = hist.length + ':' + (hist.length ? hist[hist.length - 1].at : 0);
@@ -406,6 +410,11 @@ $('hour').addEventListener('input', updateSlotNote);
 document.querySelectorAll('input[name=tpd]').forEach((r) => r.addEventListener('change', updateSlotNote));
 $('fetchQs').addEventListener('click', fetchQuestions);
 $('save').addEventListener('click', () => save());
+$('stopRun').addEventListener('click', async () => {
+  const r = await chrome.runtime.sendMessage({ type: 'stop' });
+  toast(r.error || 'Stopped.', !!r.error);
+  refreshState();
+});
 $('runLogin').addEventListener('click', () => run('login'));
 $('runCheck').addEventListener('click', () => run('check'));
 $('openChromeSettings').addEventListener('click', () => chrome.tabs.create({ url: 'chrome://settings/system' }));

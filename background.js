@@ -15,6 +15,7 @@ const SKIP_MSG = 'you turned auto-select off for this month';
 const TICK_MIN = 10;
 
 let busy = false;
+let current = null; // TabCtx of the run in progress, while it can still be stopped
 
 // Saved credentials are for the extension's own pages only: content scripts (which run inside web pages) get no access.
 chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' }).catch((e) => console.error(e));
@@ -167,6 +168,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       await ensureAlarm();
       return { ok: true };
     }
+    if (msg.type === 'stop') {
+      if (!busy) return { error: 'Nothing is running.' };
+      if (!current) return { ok: true }; // already wrapping up
+      if (current.committing) return { error: 'No Mess is being submitted right now. This takes a few seconds and cannot be stopped halfway.' };
+      current.abort('You stopped this run.');
+      return { ok: true };
+    }
     if (msg.type === 'isBusy') return { busy };
     return { error: 'unknown message' };
   })().then(sendResponse, (e) => sendResponse({ error: String(e.message || e) }));
@@ -199,7 +207,7 @@ chrome.notifications.onClicked.addListener(async (id) => {
   if (t.tabId != null) {
     try {
       const tab = await chrome.tabs.update(t.tabId, { active: true });
-      await chrome.windows.update(tab.windowId, { focused: true, state: 'normal' });
+      await showWindow(tab.windowId);
       return;
     } catch (e) {
       /* tab gone */
@@ -210,11 +218,27 @@ chrome.notifications.onClicked.addListener(async (id) => {
 
 // ---------------- tab helpers ----------------
 
+/** Bring a window to the front without changing its size: asking Chrome for state "normal"
+ *  would shrink a maximized window, so that is only used if it is still minimized. */
+async function showWindow(windowId) {
+  await chrome.windows.update(windowId, { focused: true });
+  const w = await chrome.windows.get(windowId);
+  if (w.state === 'minimized') await chrome.windows.update(windowId, { state: 'normal' });
+}
+
 class TabCtx {
   constructor() {
     this.tabId = null;
     this.tabs = new Set();
     this.clickAt = 0;
+    this.stopped = null; // Error once the run was stopped or its tab closed
+    this.committing = false; // true while No Mess is being submitted
+    this.aborted = new Promise((_, reject) => (this.reject = reject));
+    this.aborted.catch(() => {});
+    this.onRemoved = (id) => {
+      if (id === this.tabId) this.abort('The ERP tab was closed.');
+    };
+    chrome.tabs.onRemoved.addListener(this.onRemoved);
     this.onCreated = (t) => {
       if (this.tabId == null || this.tabs.has(t.id)) return;
       if (t.openerTabId === this.tabId) {
@@ -225,6 +249,16 @@ class TabCtx {
       }
     };
   }
+  /** End the run now. Work still in flight ends at its next check(). */
+  abort(reason) {
+    if (this.stopped) return;
+    this.stopped = Object.assign(new Error(reason), { stopped: true, midSubmit: this.committing });
+    this.reject(this.stopped);
+  }
+  /** Call before touching a page, so a stopped run can never click or submit anything. */
+  check() {
+    if (this.stopped) throw this.stopped;
+  }
   follow(id) {
     this.tabId = id;
     this.tabs.add(id);
@@ -232,6 +266,7 @@ class TabCtx {
   }
   /** Call after clicking a link: switches to a no-opener IITJ tab opened by that click. */
   async checkPending() {
+    this.check();
     if (this.pending == null) return;
     const t = await chrome.tabs.get(this.pending).catch(() => null);
     if (!t) return (this.pending = null);
@@ -248,6 +283,7 @@ class TabCtx {
     chrome.tabs.onCreated.addListener(this.onCreated);
   }
   async open(active) {
+    this.check();
     let id;
     try {
       id = (await chrome.tabs.create({ url: ERP_URL, active })).id;
@@ -256,19 +292,24 @@ class TabCtx {
       const w = await chrome.windows.create({ url: ERP_URL, focused: active, state: active ? 'normal' : 'minimized' });
       id = w.tabs[0].id;
     }
+    if (this.stopped) {
+      await chrome.tabs.remove(id).catch(() => {});
+      throw this.stopped;
+    }
     this.tabId = id;
     this.tabs.add(id);
     chrome.tabs.onCreated.addListener(this.onCreated);
   }
   dispose() {
     chrome.tabs.onCreated.removeListener(this.onCreated);
+    chrome.tabs.onRemoved.removeListener(this.onRemoved);
   }
   async closeAll() {
     for (const id of this.tabs) await chrome.tabs.remove(id).catch(() => {});
   }
   async focus() {
     const tab = await chrome.tabs.update(this.tabId, { active: true });
-    await chrome.windows.update(tab.windowId, { focused: true, state: 'normal' }).catch(() => {});
+    await showWindow(tab.windowId).catch(() => {});
   }
 }
 
@@ -276,6 +317,7 @@ async function waitLoad(ctx, timeout = 45000) {
   const end = Date.now() + timeout;
   let okCount = 0;
   while (Date.now() < end) {
+    ctx.check();
     let tab;
     try {
       tab = await chrome.tabs.get(ctx.tabId);
@@ -306,8 +348,10 @@ async function iitjFrames(ctx) {
 
 async function execFrame(ctx, frameId, cmd, args) {
   const target = { tabId: ctx.tabId, frameIds: [frameId] };
+  ctx.check();
   try {
     await withTimeout(chrome.scripting.executeScript({ target, files: ['content/erp-agent.js'] }), 15000);
+    ctx.check();
     const [r] = await withTimeout(
       chrome.scripting.executeScript({
         target,
@@ -318,6 +362,7 @@ async function execFrame(ctx, frameId, cmd, args) {
     );
     return r ? { frameId, ...(r.result || {}) } : null;
   } catch (e) {
+    if (e && e.stopped) throw e;
     const msg = String((e && e.message) || e);
     if (/no tab with id/i.test(msg)) throw new Error('The ERP tab was closed.');
     // Usually just the page navigating; log each distinct reason once so real problems show up.
@@ -428,8 +473,9 @@ async function doLogin(ctx, cfg) {
   // 3. Read OTP from Gmail.
   let otp;
   try {
-    otp = await waitForOtp(cfg, t0);
+    otp = await waitForOtp(cfg, t0, 150000, () => !!ctx.stopped);
   } catch (e) {
+    ctx.check();
     await log(e.message, 'error');
     return manualOtpFallback(ctx, e);
   }
@@ -586,6 +632,7 @@ async function analyze(ctx, cfg) {
 
 /** Open HMC > Student Mess Selection directly by its menu link. Returns the mess frame id or null. */
 async function openMessDirect(ctx) {
+  ctx.check();
   await chrome.tabs.update(ctx.tabId, { url: HMC_MENU });
   await sleep(1200);
   await waitLoad(ctx, 30000);
@@ -699,9 +746,21 @@ async function submitNoMessErp(ctx, frameId, win) {
   return { status: 'UNCONFIRMED', message: note || 'ERP did not list No Mess as saved yet' };
 }
 
+/** Submitting is all or nothing: Stop is refused for these few seconds, so you never end up unsure whether it went through. */
+async function commit(ctx, submit) {
+  ctx.check();
+  ctx.committing = true;
+  try {
+    return await submit();
+  } finally {
+    ctx.committing = false;
+  }
+}
+
 /** Full check: ERP's own data first; page-text reading only as a fallback. */
 async function messCheck(ctx, cfg) {
   let frameId = await openMessDirect(ctx).catch(async (e) => {
+    ctx.check();
     await log(`Direct menu route failed: ${e.message}`, 'warn');
     return null;
   });
@@ -720,7 +779,7 @@ async function messCheck(ctx, cfg) {
       await patchState({ snapshot: { at: Date.now(), url: data.url, verdict: v.verdict, reason: v.reason, evidence: [], messLines: [], text: JSON.stringify(data.active, null, 1).slice(0, 30000) } });
       const result = { ok: true, verdict: v.verdict, detail: v.reason, frameId };
       if (v.verdict === 'AVAILABLE' && cfg.schedule.autoSelect) {
-        result.selection = skipping ? { status: 'FAILED', message: SKIP_MSG } : await submitNoMessErp(ctx, frameId, v.window);
+        result.selection = skipping ? { status: 'FAILED', message: SKIP_MSG } : await commit(ctx, () => submitNoMessErp(ctx, frameId, v.window));
       }
       return result;
     }
@@ -729,7 +788,7 @@ async function messCheck(ctx, cfg) {
   const a = await analyze(ctx, cfg);
   const result = { ok: true, verdict: a.verdict, detail: a.reason || '' };
   if (a.verdict === 'AVAILABLE' && cfg.schedule.autoSelect) {
-    result.selection = skipping ? { status: 'FAILED', message: SKIP_MSG } : await autoSelectNoMess(ctx, a.frameId);
+    result.selection = skipping ? { status: 'FAILED', message: SKIP_MSG } : await commit(ctx, () => autoSelectNoMess(ctx, a.frameId));
   }
   return result;
 }
@@ -772,13 +831,15 @@ async function runFlow(mode, trigger, opts = {}) {
   if (busy) return;
   busy = true;
   const ctx = new TabCtx();
+  current = ctx;
   let result;
   const cfg = await getConfig();
   const label = mode === 'login' ? 'ERP login' : mode === 'goto' ? `Shortcut "${opts.name}"` : 'No-mess check';
-  try {
+  const work = async () => {
     await patchState({ running: { at: Date.now(), mode, trigger, label } });
     await log(`=== ${label} started (${trigger}) ===`);
     const reuse = opts.rush ? await keptTab() : null;
+    ctx.check();
     if (opts.tabId != null) ctx.adopt(opts.tabId);
     else if (reuse != null) {
       ctx.adopt(reuse);
@@ -787,16 +848,23 @@ async function runFlow(mode, trigger, opts = {}) {
     } else await ctx.open(mode !== 'check');
     await ensureLoggedIn(ctx, cfg);
     if (mode === 'login') {
-      result = { ok: true, verdict: 'LOGGED_IN', detail: 'Signed in to ERP.' };
-    } else if (mode === 'goto') {
-      await navigatePath(ctx, opts.path);
-      result = { ok: true, verdict: 'OPENED', detail: `Opened ${opts.path.join(' > ')}.` };
-    } else {
-      result = await messCheck(ctx, cfg);
+      return { ok: true, verdict: 'LOGGED_IN', detail: 'Signed in to ERP.' };
     }
+    if (mode === 'goto') {
+      await navigatePath(ctx, opts.path);
+      return { ok: true, verdict: 'OPENED', detail: `Opened ${opts.path.join(' > ')}.` };
+    }
+    return messCheck(ctx, cfg);
+  };
+  try {
+    // Whichever comes first: the work finishing, or Stop / the tab being closed.
+    result = await Promise.race([work(), ctx.aborted]);
   } catch (e) {
-    result = { ok: false, verdict: 'ERROR', detail: String((e && e.message) || e), credError: !!(e && e.credError) };
+    if (ctx.stopped && ctx.stopped.midSubmit) result = { ok: false, verdict: 'ERROR', detail: 'The ERP tab was closed while No Mess was being submitted, so it may or may not have gone through. Please check ERP.' };
+    else if (ctx.stopped) result = { ok: false, verdict: 'STOPPED', detail: ctx.stopped.message };
+    else result = { ok: false, verdict: 'ERROR', detail: String((e && e.message) || e), credError: !!(e && e.credError) };
   }
+  current = null; // from here on there is nothing left to stop
 
   try {
     const now = new Date();
@@ -828,7 +896,16 @@ async function runFlow(mode, trigger, opts = {}) {
     if (result.verdict === 'NOT_AVAILABLE' && !quietNa) patch.naNotifiedDay = today;
     if (result.credError) patch.credError = result.detail;
     await patchState(patch);
-    await log(`Result: ${result.verdict}${result.detail ? ': ' + result.detail : ''}`, result.ok ? 'info' : 'error');
+    await log(`Result: ${result.verdict}${result.detail ? ': ' + result.detail : ''}`, result.ok ? 'info' : result.verdict === 'STOPPED' ? 'warn' : 'error');
+
+    if (result.verdict === 'STOPPED') {
+      // You ended it, so no alerts. Tidy up the background tab, but leave one you are looking at.
+      if (opts.rush) await chrome.storage.session.remove('keptTab');
+      const tab = ctx.tabId == null ? null : await chrome.tabs.get(ctx.tabId).catch(() => null);
+      if (tab && mode === 'check' && !tab.active) await ctx.closeAll();
+      else if (tab) await main({ tabId: tab.id, check() {} }, 'setAutomation', { on: false }).catch(() => {});
+      return;
+    }
 
     const keepOpen =
       mode !== 'check' || result.verdict === 'AVAILABLE' || result.verdict === 'UNKNOWN' || (!result.ok && trigger === 'manual');

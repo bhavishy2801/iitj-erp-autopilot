@@ -85,6 +85,7 @@ export function mascotLine(cfg, st, problems, busy) {
       : { mood: 'thinking', text: 'I submitted No Mess this month, but ERP gave no clear receipt. Please double-check once.' };
   }
   if (!lr) return { mood: 'idle', text: 'All set up? Press "Test login" once so we know everything works!' };
+  if (lr.verdict === 'STOPPED') return { mood: 'idle', text: `${lr.detail} Ready when you are!` };
   if (!lr.ok) return { mood: 'worried', text: `Last run tripped: ${lr.detail}` };
   if (lr.verdict === 'AVAILABLE') return { mood: 'happy', text: 'The No Mess portal is OPEN! Go go go!' };
   if (lr.verdict === 'FULL') return { mood: 'worried', text: 'No Mess seats are all taken this month. I will keep watching in case some free up.' };

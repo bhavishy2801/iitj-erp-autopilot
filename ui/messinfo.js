@@ -11,12 +11,14 @@ export const SHORT = {
   NO_OPTION: 'No option',
   UNKNOWN: 'Unclear',
   ERROR: 'Failed',
+  STOPPED: 'Stopped',
   LOGGED_IN: 'Logged in',
   OPENED: 'Shortcut',
 };
 
 /** Colour class for a history dot. */
 export function dotClass(h) {
+  if (h.verdict === 'STOPPED') return 'unk';
   if (!h.ok) return 'err';
   if (h.verdict === 'AVAILABLE' || h.verdict === 'ALREADY' || (h.selection && h.selection.status === 'DONE')) return 'open';
   if (['UNKNOWN', 'FULL', 'NO_OPTION', 'RESTRICTED'].includes(h.verdict)) return 'unk';

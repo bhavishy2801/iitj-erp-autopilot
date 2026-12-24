@@ -68,6 +68,8 @@ async function render() {
 
   const skipping = st.skipMonth === ym();
   $('skip').textContent = skipping ? 'Mess month: turn auto-select back on' : 'Skip auto-select this month';
+  $('stop').hidden = !busy;
+  $('check').hidden = busy;
   $('check').disabled = $('login').disabled = busy || probs.length > 0;
 
   const key = JSON.stringify(c.shortcuts) + busy + probs.length;
@@ -96,6 +98,12 @@ async function start(mode, sc) {
 }
 
 $('check').addEventListener('click', () => start('check'));
+$('stop').addEventListener('click', async () => {
+  const r = await chrome.runtime.sendMessage({ type: 'stop' });
+  $('msg').textContent = r.error || 'Stopped.';
+  $('msg').className = 'status ' + (r.error ? 'bad' : 'ok');
+  render();
+});
 $('qrBtn').addEventListener('click', () => ($('qrOverlay').hidden = false));
 $('qrClose').addEventListener('click', () => ($('qrOverlay').hidden = true));
 $('qrOverlay').addEventListener('click', (e) => {

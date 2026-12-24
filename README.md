@@ -4,7 +4,7 @@
 
 <br /><br />
 
-![Version](https://img.shields.io/badge/version-1.3.2-ff4fa3?style=for-the-badge&labelColor=160c2a)
+![Version](https://img.shields.io/badge/version-1.3.3-ff4fa3?style=for-the-badge&labelColor=160c2a)
 ![Manifest V3](https://img.shields.io/badge/manifest-v3-9b5cff?style=for-the-badge&labelColor=160c2a)
 ![Chrome 116+](https://img.shields.io/badge/chrome-116%2B-3ff0ff?style=for-the-badge&logo=googlechrome&logoColor=white&labelColor=160c2a)
 ![No dependencies](https://img.shields.io/badge/dependencies-none-4dffb0?style=for-the-badge&labelColor=160c2a)
@@ -242,6 +242,7 @@ There is no Autopilot server, no analytics and no tracking. Your details stay in
 |---|---|
 | **The OTP isn't found** | Open Gmail in the same Chrome profile and check you're signed in, then press **Test Gmail access**. You can also type the OTP yourself when the ERP tab comes to the front, and the run continues. |
 | **Autopilot is paused** | ERP rejected a detail or showed a question you haven't saved. Fix it in Settings and press **Save**. |
+| **A run is stuck or not needed** | Press **Stop this run** in the popup or Settings. Closing the ERP tab also ends it. Stop is refused only for the few seconds while No Mess is being submitted. |
 | **A check didn't run** | The computer must be on, awake and online with Chrome running. See the background setting under [Setup](#setup). |
 | **It can't find a menu item** | ERP may have renamed it. The activity log lists what was on the page. Update the path under **Shortcuts** or **Advanced**. |
 | **"Mess change locked this month"** | ERP blocks mess changes for some roll numbers in vacation months. |

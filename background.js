@@ -16,6 +16,9 @@ const TICK_MIN = 10;
 
 let busy = false;
 
+// Saved credentials are for the extension's own pages only: content scripts (which run inside web pages) get no access.
+chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' }).catch((e) => console.error(e));
+
 // ---------------- scheduling ----------------
 
 async function ensureAlarm(delayInMinutes = 1) {
@@ -762,7 +765,7 @@ async function autoSelectNoMess(ctx, frameId) {
 /** Desktop notification plus (if set up) a phone alert. */
 async function alertBoth(cfg, kind, title, message, opts = {}, phone = null) {
   await notify(kind, title, message, opts);
-  if (phone) await pushPhone(cfg, title, message, phone);
+  if (phone) await pushPhone(cfg, title, phone.text || message, phone);
 }
 
 async function runFlow(mode, trigger, opts = {}) {
@@ -869,7 +872,7 @@ async function runFlow(mode, trigger, opts = {}) {
       const retry = trigger === 'schedule' && !result.credError && (a.count || 0) < (a.max || MAX_ATTEMPTS_PER_DAY);
       const title = result.credError ? 'ERP check paused: fix your details' : 'ERP no-mess check failed';
       const body = result.detail + (retry ? ' Will retry in about an hour.' : '');
-      await alertBoth(cfg, 'err', title, body, { tabId: keepOpen ? ctx.tabId : null, sticky: result.credError, openOptions: result.credError }, retry ? null : { priority: 'high', tags: ['warning'] });
+      await alertBoth(cfg, 'err', title, body, { tabId: keepOpen ? ctx.tabId : null, sticky: result.credError, openOptions: result.credError }, retry ? null : { priority: 'high', tags: ['warning'], text: result.credError ? 'ERP did not accept a saved detail, or asked something new. Open Settings on your computer to fix it.' : body });
     }
 
     if (closeTab) await ctx.closeAll();

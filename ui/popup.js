@@ -51,11 +51,14 @@ async function render() {
   }
 
   const tl = $('timeline');
-  tl.innerHTML = '';
-  (st.history || [])
-    .filter((h) => h.mode === 'check')
-    .slice(-24)
-    .forEach((h, i) => {
+  const checks = (st.history || []).filter((h) => h.mode === 'check').slice(-24);
+  // Redraw only when a run was added (render runs every 2 seconds and the dots animate in).
+  const sig = checks.map((h) => h.at).join();
+  const redraw = tl.dataset.sig !== sig;
+  tl.dataset.sig = sig;
+  if (redraw) tl.innerHTML = '';
+  if (redraw)
+    checks.forEach((h, i) => {
       const d = document.createElement('i');
       d.className = dotClass(h);
       d.style.setProperty('--i', i);

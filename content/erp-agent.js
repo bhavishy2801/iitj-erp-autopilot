@@ -353,11 +353,17 @@
       };
     },
 
-    submit({ otp }) {
+    fillOtp({ otp, onlyIfEmpty }) {
       const f = $('#email_otp1');
-      const s = submitBtn();
-      if (!f || !s) return { error: 'OTP field / Sign In button not found' };
+      if (!f) return { error: 'OTP field not found' };
+      if (onlyIfEmpty && f.value && f.value !== otp) return { taken: true, ok: true };
       setVal(f, otp);
+      return f.value === otp ? { ok: true } : {};
+    },
+
+    submit() {
+      const s = submitBtn();
+      if (!s) return { error: 'Sign In button not found' };
       if (s.disabled) return { error: 'Sign In button is disabled' };
       clickEl(s);
       return { ok: true };

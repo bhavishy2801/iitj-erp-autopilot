@@ -391,6 +391,16 @@ function credErr(msg) {
   return e;
 }
 
+/** For steps that must really happen: repeats until the page confirms, as a busy page can miss a command. */
+async function mainSure(ctx, cmd, args) {
+  for (let i = 0; i < 6; i++) {
+    const r = await main(ctx, cmd, args);
+    if (r.ok || r.error) return r;
+    await sleep(1000);
+  }
+  return { error: `The ERP page did not respond (${cmd}).` };
+}
+
 // ---------------- login ----------------
 
 async function ensureLoggedIn(ctx, cfg) {
@@ -425,7 +435,7 @@ async function ensureLoggedIn(ctx, cfg) {
 
 async function doLogin(ctx, cfg) {
   await log('Signing in to ERP...');
-  const r1 = await main(ctx, 'loginStart', { userId: cfg.erp.loginId.trim() });
+  const r1 = await mainSure(ctx, 'loginStart', { userId: cfg.erp.loginId.trim() });
   if (r1.error) throw new Error(r1.error);
 
   // 1. Security question (loaded by the page via AJAX).
@@ -453,7 +463,7 @@ async function doLogin(ctx, cfg) {
   }
   await log(`Security question matched (your question #${m.index + 1}).`);
 
-  const f = await main(ctx, 'fill', { answer: m.answer, password: cfg.erp.password });
+  const f = await mainSure(ctx, 'fill', { answer: m.answer, password: cfg.erp.password });
   if (f.error) throw new Error(f.error);
   await sleep(600);
   const r3 = await main(ctx, 'question');
@@ -467,6 +477,7 @@ async function doLogin(ctx, cfg) {
   await log('Clicked "Send OTP", waiting for ERP...');
   let sent = false;
   let alerts = '';
+  let readyAt = 0;
   const ts = Date.now();
   while (Date.now() - ts < 45000) {
     await sleep(1000);
@@ -477,7 +488,9 @@ async function doLogin(ctx, cfg) {
       throw credErr('ERP rejected the login ID / password: ' + al);
     }
     if (/error:/i.test(al)) throw new Error('ERP error while sending OTP: ' + al);
-    if (o.submitEnabled && o.otpVisible && !o.loading) {
+    if (o.submitEnabled && o.otpVisible && !readyAt) readyAt = Date.now();
+    // A loading animation that never goes away must not hide that the form is ready.
+    if (o.submitEnabled && o.otpVisible && (!o.loading || Date.now() - readyAt > 8000)) {
       sent = true;
       break;
     }
@@ -488,15 +501,17 @@ async function doLogin(ctx, cfg) {
   // 3. Read OTP from Gmail.
   let otp;
   try {
-    otp = await waitForOtp(cfg, t0, before, { stopped: () => !!ctx.stopped });
+    otp = await waitForOtp(cfg, t0, before, { timeoutMs: 100000, stopped: () => !!ctx.stopped });
   } catch (e) {
     ctx.check();
     await log(e.message, 'error');
-    return manualOtpFallback(ctx, e);
+    return manualOtpFallback(ctx, e, (stopped) => waitForOtp(cfg, t0, before, { timeoutMs: 5 * 60 * 1000, stopped }));
   }
 
   // 4. Submit.
-  const sub = await main(ctx, 'submit', { otp });
+  const typed = await mainSure(ctx, 'fillOtp', { otp });
+  if (typed.error) throw new Error(typed.error);
+  const sub = await main(ctx, 'submit');
   if (sub.error) throw new Error(sub.error);
   await log('OTP entered, signing in...');
   await waitForSignedIn(ctx, 60000);
@@ -530,17 +545,30 @@ async function waitForSignedIn(ctx, timeout) {
   throw new Error('Sign-in did not complete in time.');
 }
 
-async function manualOtpFallback(ctx, err) {
+/** Hands the OTP box to you, but keeps looking for a late email and fills it in if you have not. */
+async function manualOtpFallback(ctx, err, keepLooking) {
   await main(ctx, 'setAutomation', { on: false }); // let the page behave normally while you type
   await ctx.focus().catch(() => {});
-  await notify('otp', 'ERP: please type the OTP yourself', 'Could not read the OTP from Gmail. The ERP tab is open; enter the OTP and sign in. The no-mess check continues automatically.', {
+  await notify('otp', 'ERP: please type the OTP yourself', 'The OTP email has not shown up yet. The ERP tab is open: type the OTP and sign in, or wait, as I keep looking for it.', {
     tabId: ctx.tabId,
     sticky: true,
   });
+  let over = false;
+  keepLooking(() => over || !!ctx.stopped)
+    .then(async (otp) => {
+      if (over) return;
+      const r = await mainSure(ctx, 'fillOtp', { otp, onlyIfEmpty: true });
+      if (r.error || r.taken || over) return;
+      await main(ctx, 'submit');
+      await log('The OTP email came late; entered it, signing in...');
+    })
+    .catch(() => {});
   try {
     await waitForSignedIn(ctx, 5 * 60 * 1000);
   } catch (e) {
     throw new Error(err.message + ' / manual sign-in: ' + e.message);
+  } finally {
+    over = true;
   }
   await main(ctx, 'setAutomation', { on: true });
 }
